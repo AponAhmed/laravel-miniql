@@ -595,9 +595,20 @@ Or protect with middleware:
 |-------------------------------|----------------------------------------------------------|
 | `miniql:make-resolver Name`   | Scaffold a resolver class                                |
 | `miniql:make-mutation Name`   | Scaffold a mutation handler class                        |
+| `miniql:make-type Model`      | Draft a schema entry from a model's real columns and relations (prints only; excludes `$hidden`/secret-like columns; `--json` for tools) |
 | `miniql:schema-dump`          | Pretty-print the registered schema                       |
 | `miniql:schema-dump --json`   | Output schema as raw JSON                                |
 | `miniql:schema-validate`      | Verify all model/resolver/mutation classes exist on disk |
+
+---
+
+## Working with AI coding agents
+
+MiniQL ships [Laravel Boost](https://laravel.com/docs/13.x/boost) guidelines and a skill (`resources/boost/`). After
+`composer require laravel/boost --dev` and `php artisan boost:install` (or `boost:update`), an agent asked to
+*"expose the Post model through MiniQL"* is told to run `miniql:make-type Post`, review what was excluded, keep
+secrets out of `fields`, register related types first, and validate the result. The generator never edits your
+config. You (or the agent) paste the reviewed snippet in.
 
 ---
 

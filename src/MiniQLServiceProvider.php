@@ -10,6 +10,7 @@ use MiniQL\Schema\SchemaValidator;
 use MiniQL\Cache\QueryCache;
 use MiniQL\Console\MakeResolverCommand;
 use MiniQL\Console\MakeMutationCommand;
+use MiniQL\Console\MakeTypeCommand;
 use MiniQL\Console\SchemaDumpCommand;
 use MiniQL\Console\SchemaValidateCommand;
 
@@ -80,6 +81,7 @@ class MiniQLServiceProvider extends ServiceProvider
             $this->commands([
                 MakeResolverCommand::class,
                 MakeMutationCommand::class,
+                MakeTypeCommand::class,
                 SchemaDumpCommand::class,
                 SchemaValidateCommand::class,
             ]);

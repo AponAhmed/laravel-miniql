@@ -2,6 +2,13 @@
 
 All notable changes to MiniQL will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- `miniql:make-type {Model}`: drafts a schema entry from a model's real columns and typed relations,
+  excluding `$hidden` and secret-like columns (`--name`, `--json`). Prints only; never edits files.
+- Laravel Boost guidelines and an `miniql-add-type` skill (`resources/boost/`) so AI coding agents use it.
+
 ## [1.2.0] - 2026-12-22
 
 ### Security
