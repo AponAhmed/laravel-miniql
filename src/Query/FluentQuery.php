@@ -3,6 +3,7 @@
 namespace MiniQL\Query;
 
 use MiniQL\Engine\QueryEngine;
+use MiniQL\Schema\SchemaValidator;
 
 /**
  * Fluent query builder:
@@ -23,7 +24,8 @@ class FluentQuery
 
     public function __construct(
         protected string      $type,
-        protected QueryEngine $engine
+        protected QueryEngine $engine,
+        protected ?SchemaValidator $validator = null
     ) {}
 
     public function fields(array $fields): static
@@ -96,7 +98,9 @@ class FluentQuery
      */
     public function get(): mixed
     {
-        $config = app(\MiniQL\Schema\SchemaRegistry::class)->get($this->type);
+        // The fluent API gets the same whitelist/limit checks as the HTTP endpoint.
+        ($this->validator ?? app(SchemaValidator::class))->validateNode($this->type, $this->node);
+
         return $this->engine->resolveType($this->type, $this->node);
     }
 

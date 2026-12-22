@@ -28,10 +28,16 @@ class MiniQLServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(QueryCache::class, function ($app) {
+            $enabled = (bool) config('miniql.cache.enabled', false);
+
             return new QueryCache(
-                $app['cache.store'],
-                config('miniql.cache.ttl', 60),
-                config('miniql.cache.enabled', false)
+                // Resolve the configured store only when caching is on, so a
+                // missing 'redis' store can't break apps that leave it off.
+                $enabled && config('miniql.cache.store')
+                    ? $app['cache']->store(config('miniql.cache.store'))
+                    : $app['cache.store'],
+                (int) config('miniql.cache.ttl', 60),
+                $enabled
             );
         });
 
@@ -45,7 +51,8 @@ class MiniQLServiceProvider extends ServiceProvider
         $this->app->singleton(MutationEngine::class, function ($app) {
             return new MutationEngine(
                 $app->make(SchemaRegistry::class),
-                $app->make(SchemaValidator::class)
+                $app->make(SchemaValidator::class),
+                $app->make(QueryCache::class)
             );
         });
 

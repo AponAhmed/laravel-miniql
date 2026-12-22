@@ -1,7 +1,7 @@
 # MiniQL — Laravel GraphQL-Lite Query Engine 
 
-[![PHP](https://img.shields.io/badge/PHP-8.1%2B-blue)](https://www.php.net)
-[![Laravel](https://img.shields.io/badge/Laravel-10%2B%20|%2011%2B-red)](https://laravel.com)
+[![PHP](https://img.shields.io/badge/PHP-8.2%2B-blue)](https://www.php.net)
+[![Laravel](https://img.shields.io/badge/Laravel-10%20|%2011%20|%2012-red)](https://laravel.com)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
 A **production-grade, single-endpoint internal query engine** for Laravel.  
@@ -351,12 +351,10 @@ class UserResolver extends BaseResolver
 
     public function query(array $node): Builder
     {
-        $q = parent::query($node); // applies basic where filters
-
-        // Scope to current tenant
-        $q->where('tenant_id', auth()->user()->tenant_id);
-
-        return $q;
+        // Return the base query. MiniQL applies the client's where / search /
+        // orderBy / limit / relations on top, so they can't be skipped.
+        return parent::query($node)
+            ->where('tenant_id', auth()->user()->tenant_id);
     }
 }
 ```
@@ -497,17 +495,20 @@ $result = MiniQL::execute([
 
 ## Caching
 
-Enable Redis-backed query caching in `.env`:
+Enable query caching in `.env` (any Laravel cache driver works; tags are not required):
 
 ```
 MINIQL_CACHE=true
 MINIQL_CACHE_TTL=120
-MINIQL_CACHE_STORE=redis
+MINIQL_CACHE_STORE=redis   # optional — defaults to your app's default store
 ```
 
-Cache keys are derived from `type + md5(node)` — identical queries return cached results instantly.
-
-Cache is **automatically invalidated** per-type when a mutation runs (if `cache.auto_invalidate = true`).
+- Keys are derived from `type + node + authenticated user id`, so one user's result (e.g. produced by a
+  tenant-scoping resolver) is never served to another. Guests share a key. If you scope by something other
+  than the user (e.g. a header), leave caching off or fold that value into the node via a `before_query` hook.
+- A cache hit skips resolvers and `execution_middleware` (they only run on a miss).
+- Mutations invalidate the touched type automatically (`cache.auto_invalidate = true`) by bumping a per-type
+  version counter; other entries in your cache store are never touched.
 
 ---
 
@@ -520,10 +521,23 @@ All security options live in `config/miniql.php` under `security`:
 | `max_depth`      | `5`     | Max relation nesting depth                       |
 | `max_query_nodes`| `10`    | Max top-level query types per request            |
 | `max_results`    | `1000`  | Hard cap on rows returned                        |
-| `require_auth`   | `false` | Set to `true` to require authentication globally |
+| `require_auth`   | `false` | `true` → 401 for unauthenticated requests on all routes (add a guard such as `auth:sanctum` to `route.middleware` so the user resolves) |
 | `rate_limit`     | `60`    | Requests per minute per IP (0 = disabled)        |
 
-**Field & relation whitelisting** is always enforced — there is no way to query a field not listed in `config('miniql.models.*.fields')`.
+**Field & relation whitelisting** is always enforced: every column a client can reference (`fields`, `where`, `whereIn`,
+`whereNull`, `whereNotNull`, `search.fields`, `orderBy`), at the top level *and* inside every relation, must be listed in
+that type's `fields`. Relations are checked against the **related** type, so a relation must point at a registered type:
+
+```php
+'posts' => ['relations' => ['user']],                 // resolves to the 'user' type, or 'users'
+'posts' => ['relations' => ['author' => 'users']],    // explicit relation => type map
+```
+
+Advanced `where` operators are limited to `= != <> < <= > >=`, `like` and `not like`. Result size is always capped by
+`max_results` / `pagination.max_per_page`, including through custom resolvers and the fluent API.
+
+**Authorisation is yours.** MiniQL does not know who may run which mutation or see which rows: do that in
+resolvers (row scoping), mutation handlers / `before_mutation` hooks (who may write) and route middleware.
 
 **Protect the endpoint** by adding `auth:sanctum` (or any Laravel middleware) to the route middleware:
 
@@ -554,11 +568,11 @@ Returns the full registered schema as JSON (useful for frontend tooling):
       "meta":      {}
     }
   },
-  "version": "1.0"
+  "version": "1.2"
 }
 ```
 
-Disable in production:
+Disable in production (or require auth with `security.require_auth`):
 
 ```env
 MINIQL_INTROSPECTION=false
@@ -600,7 +614,7 @@ MiniQLController
        ├─ QueryEngine
        │      ├─ ResolverInterface (custom) OR default Eloquent builder
        │      ├─ Eager loading  ← N+1 prevention via ->with()
-       │      ├─ QueryCache     ← Redis-backed result cache
+       │      ├─ QueryCache     ← per-user, version-invalidated result cache
        │      └─ Hooks          ← before/after lifecycle
        │
        └─ MutationEngine
@@ -626,4 +640,4 @@ Possible future upgrades:
 
 ## License
 
-MIT © Muhiminul Haque
+MIT © Apon Ahmed

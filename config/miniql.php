@@ -28,14 +28,15 @@ return [
         // Maximum results per query (hard cap, overrides per-query limit)
         'max_results'        => 1000,
 
-        // Require authentication for all endpoints
+        // Reject unauthenticated requests with 401 (query, mutation and schema routes).
+        // Add a guard to route.middleware (e.g. 'auth:sanctum') so $request->user() resolves.
         'require_auth'       => false,
 
-        // Rate limiting (requests per minute per IP, 0 = disabled)
+        // Rate limiting (requests per minute per IP, 0 = disabled).
+        // Behind a proxy/load balancer, configure Laravel's trusted proxies so the real client IP is seen.
         'rate_limit'         => 60,
 
-        // Allowed origins for CORS (* = all)
-        'allowed_origins'    => ['*'],
+        // CORS is not handled here — use Laravel's own config/cors.php for the route prefix.
     ],
 
     /*
@@ -46,8 +47,10 @@ return [
     'cache' => [
         'enabled'  => env('MINIQL_CACHE', false),
         'ttl'      => env('MINIQL_CACHE_TTL', 60),   // seconds
-        'store'    => env('MINIQL_CACHE_STORE', 'redis'),
-        // Fields that bust cache automatically when mutated
+        // Cache store name from config/cache.php (any driver; tags not required).
+        'store'    => env('MINIQL_CACHE_STORE', null),
+        // Cached results are keyed per authenticated user (guests share one key).
+        // Mutations bump a per-type version, instantly orphaning that type's cached reads.
         'auto_invalidate' => true,
     ],
 
@@ -68,7 +71,9 @@ return [
     | Each key is the "type name" used in queries.
     |
     | 'fields'    => whitelist of selectable columns
-    | 'relations' => whitelist of eager-loadable relations
+    | 'relations' => whitelist of eager-loadable relations. A list (['posts']) or a
+    |                relation => type map (['author' => 'users']). The target must be a
+    |                registered type (or its plural) so ITS field whitelist is enforced.
     | 'resolver'  => optional custom resolver class
     | 'mutations' => map of mutation name => handler class
     | 'hooks'     => before/after hooks for queries and mutations
@@ -100,7 +105,7 @@ return [
         'posts' => [
             'model'      => \App\Models\Post::class,
             'fields'     => ['id', 'title', 'body', 'user_id', 'created_at'],
-            'relations'  => ['user', 'comments'],
+            'relations'  => ['user'],
             'resolver'   => null,
             'mutations'  => [
                 'createPost' => \App\MiniQL\Mutations\CreatePostMutation::class,
