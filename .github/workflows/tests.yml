@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
 
     strategy:
+      fail-fast: false
       matrix:
         include:
           - php: 8.2
@@ -41,6 +42,9 @@ jobs:
 
       - name: Install dependencies
         run: |
+          # Laravel 10 (EOL) pins nesbot/carbon 2.x, which has a published advisory;
+          # Composer >=2.9 refuses to install it. This is a test-matrix install only.
+          composer config audit.block-insecure false
           composer require "illuminate/support:${{ matrix.laravel }}" \
                            "illuminate/database:${{ matrix.laravel }}" \
                            "illuminate/http:${{ matrix.laravel }}" \
