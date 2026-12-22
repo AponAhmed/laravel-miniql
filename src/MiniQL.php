@@ -24,24 +24,40 @@ class MiniQL
         $data   = [];
         $errors = [];
 
-        // Handle queries
-        if (!empty($payload['query'])) {
+        $query    = $payload['query']    ?? null;
+        $mutation = $payload['mutation'] ?? null;
+
+        // Validate everything up front so a bad query can't leave already-committed
+        // mutations behind it.
+        try {
+            if (!empty($query)) {
+                $this->validator->validateQueryPayload($query);
+            }
+            if (!empty($mutation)) {
+                $this->validator->validateMutationPayload($mutation);
+            }
+        } catch (MiniQLException $e) {
+            return [
+                'data'   => [],
+                'errors' => [['message' => $e->getMessage(), 'type' => 'validation_error']],
+            ];
+        }
+
+        // Mutations run first, so the query in the same request sees the new state.
+        if (!empty($mutation)) {
             try {
-                $this->validator->validateQueryPayload($payload['query']);
-                $data = array_merge($data, $this->queryEngine->execute($payload['query']));
+                $data = array_merge($data, $this->mutationEngine->execute($mutation));
             } catch (MiniQLException $e) {
-                $errors[] = ['message' => $e->getMessage(), 'type' => 'query_error'];
+                $errors[] = ['message' => $e->getMessage(), 'type' => 'mutation_error'];
             }
         }
 
-        // Handle mutations
-        if (!empty($payload['mutation'])) {
+        // If a mutation failed (and rolled back), don't read back half-applied intent.
+        if (!empty($query) && empty($errors)) {
             try {
-                $this->validator->validateMutationPayload($payload['mutation']);
-                $mutationResult = $this->mutationEngine->execute($payload['mutation']);
-                $data = array_merge($data, $mutationResult);
+                $data = array_merge($data, $this->queryEngine->execute($query));
             } catch (MiniQLException $e) {
-                $errors[] = ['message' => $e->getMessage(), 'type' => 'mutation_error'];
+                $errors[] = ['message' => $e->getMessage(), 'type' => 'query_error'];
             }
         }
 
@@ -57,6 +73,6 @@ class MiniQL
      */
     public function query(string $model): \MiniQL\Query\FluentQuery
     {
-        return new \MiniQL\Query\FluentQuery($model, $this->queryEngine);
+        return new \MiniQL\Query\FluentQuery($model, $this->queryEngine, $this->validator);
     }
 }

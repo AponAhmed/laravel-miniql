@@ -5,7 +5,6 @@ namespace MiniQL\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use MiniQL\Exceptions\MiniQLException;
 use MiniQL\Facades\MiniQL;
 use MiniQL\Schema\SchemaRegistry;
 
@@ -25,32 +24,27 @@ class MiniQLController extends Controller
         try {
             $result = MiniQL::execute($payload);
 
-            $status = empty($result['errors']) ? 200 : 207;
+            // 200 = all good, 207 = some data + some errors, 422 = nothing succeeded.
+            $status = empty($result['errors']) ? 200 : (empty($result['data']) ? 422 : 207);
 
             return response()->json($result, $status);
 
-        } catch (MiniQLException $e) {
-            return response()->json([
-                'data'   => null,
-                'errors' => [['message' => $e->getMessage()]],
-            ], 422);
-
         } catch (\Throwable $e) {
-            $exposeTrace = config('miniql.errors.expose_trace', false);
-
             if (config('miniql.errors.log_errors', true)) {
                 logger()->error('[MiniQL] ' . $e->getMessage(), ['exception' => $e]);
             }
 
-            return response()->json([
-                'data'   => null,
-                'errors' => [[
-                    'message' => config('miniql.errors.expose_sql', false)
-                        ? $e->getMessage()
-                        : 'An internal error occurred.',
-                    'trace' => $exposeTrace ? $e->getTraceAsString() : null,
-                ]],
-            ], 500);
+            $error = [
+                'message' => config('miniql.errors.expose_sql', false)
+                    ? $e->getMessage()
+                    : 'An internal error occurred.',
+            ];
+
+            if (config('miniql.errors.expose_trace', false)) {
+                $error['trace'] = $e->getTraceAsString();
+            }
+
+            return response()->json(['data' => null, 'errors' => [$error]], 500);
         }
     }
 
@@ -65,7 +59,7 @@ class MiniQLController extends Controller
 
         return response()->json([
             'schema'  => $registry->introspect(),
-            'version' => '1.0',
+            'version' => '1.2',
         ]);
     }
 }

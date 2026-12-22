@@ -3,26 +3,28 @@
 use Illuminate\Support\Facades\Route;
 use MiniQL\Http\Controllers\MiniQLController;
 use MiniQL\Http\Middleware\MiniQLRateLimit;
+use MiniQL\Http\Middleware\MiniQLRequireAuth;
 
 $prefix     = config('miniql.route.prefix', 'api/miniql');
 $middleware = config('miniql.route.middleware', ['api']);
 $name       = config('miniql.route.name', 'miniql');
 
-// Apply introspection-specific middleware separately
-$introspectionMiddleware = array_merge(
-    $middleware,
-    config('miniql.introspection.middleware', [])
-);
-
+// Main query/mutation endpoint
 Route::prefix($prefix)
-    ->middleware(array_merge($middleware, [MiniQLRateLimit::class]))
+    ->middleware(array_merge($middleware, [MiniQLRequireAuth::class, MiniQLRateLimit::class]))
     ->name($name . '.')
     ->group(function () {
-
-        // Main query/mutation endpoint
         Route::post('/', MiniQLController::class)->name('endpoint');
+    });
 
-        // Schema introspection
+// Schema introspection — has its own (additional) middleware, e.g. ['auth:sanctum'].
+Route::prefix($prefix)
+    ->middleware(array_merge(
+        $middleware,
+        config('miniql.introspection.middleware', []),
+        [MiniQLRequireAuth::class, MiniQLRateLimit::class]
+    ))
+    ->name($name . '.')
+    ->group(function () {
         Route::get('/schema', [MiniQLController::class, 'schema'])->name('schema');
-
     });

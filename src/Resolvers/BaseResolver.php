@@ -12,16 +12,14 @@ abstract class BaseResolver implements ResolverInterface
      */
     abstract protected function model(): string;
 
+    /**
+     * Return the base query for this type. Add tenant / auth scoping here.
+     *
+     * The engine applies the client's where/search/orderBy/limit/relations on
+     * top of whatever you return, so there is no need to re-apply `$node`.
+     */
     public function query(array $node): Builder
     {
-        $q = ($this->model())::query();
-
-        if (!empty($node['where'])) {
-            foreach ($node['where'] as $col => $val) {
-                $q->where($col, $val);
-            }
-        }
-
-        return $q;
+        return ($this->model())::query();
     }
 }
