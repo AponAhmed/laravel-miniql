@@ -2,7 +2,7 @@
 
 All notable changes to MiniQL will be documented in this file.
 
-## [Unreleased]
+## [1.3.0] - 2026-12-22
 
 ### Added
 - `miniql:make-type {Model}`: drafts a schema entry from a model's real columns and typed relations,
